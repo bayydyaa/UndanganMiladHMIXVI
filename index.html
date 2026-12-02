@@ -372,6 +372,8 @@ dl{margin:0;width:100%}
     <label>Quote kartu 03<textarea id="f_quote" rows="3"></textarea></label>
     <label>Manifesto kartu 08<textarea id="f_mani" rows="5"></textarea></label>
     <label>Penyelenggara<input id="f_org"></label>
+    <label>Template pesan WhatsApp<textarea id="f_wa_tpl" rows="8"></textarea></label>
+    <p class="sh-note">Kode otomatis: <code>{nama}</code> <code>{tanggal}</code> <code>{jam}</code> <code>{tempat}</code> <code>{tema}</code> <code>{link}</code> <code>{kontak}</code> <code>{org}</code>. Bintang <code>*teks*</code> = huruf tebal di WhatsApp.</p>
     <fieldset><legend>Narahubung (untuk tanya &amp; donasi)</legend>
       <div class="two"><label>Nama 1<input id="f_k1_nama" placeholder="Nama ketua/panitia"></label><label>Jabatan 1<input id="f_k1_jab" placeholder="Ketua Umum"></label></div>
       <label>No. WhatsApp 1<input id="f_k1_wa" inputmode="tel" placeholder="08xxxxxxxxxx"></label>
@@ -385,12 +387,12 @@ dl{margin:0;width:100%}
       <label>Nomor<input id="f_don_no" inputmode="numeric"></label>
       <label>Atas nama<input id="f_don_an"></label>
     </fieldset>
-    <fieldset><legend>Buat link per tamu</legend>
+    <fieldset><legend>Undangan per tamu (pesan + link)</legend>
       <label>Tulis nama tamu, satu nama per baris<textarea id="g_names" rows="4" placeholder="Kanda Ahmad&#10;Yunda Sari&#10;Bapak Pembina"></textarea></label>
       <label class="chk"><input type="checkbox" id="g_c"> Sertakan isi editan di link (centang kalau belum pakai data.json)</label>
-      <button class="btn" id="g_make" style="min-height:46px">Buat link</button>
+      <button class="btn" id="g_make" style="min-height:46px">Buat undangan</button>
       <div class="links" id="g_out"></div>
-      <button class="btn ghost" id="g_all" hidden style="min-height:46px">Salin semua link</button>
+      <button class="btn ghost" id="g_all" hidden style="min-height:46px">Salin daftar semua link</button>
     </fieldset>
     <div class="sh-acts">
       <button class="btn" id="eLink">Salin link versi editan</button>
@@ -469,7 +471,8 @@ dl{margin:0;width:100%}
     mani: 'Dari belantara kita belajar bahwa *tumbuh* tidak pernah instan. Ada musim kering, ada badai, ada hari ketika semua terasa berat. Tapi setiap kader yang *bertahan* adalah *pohon* yang kelak *meneduhkan.* Milad ke-XVI adalah panggilan: *pulang,* *berkumpul,* dan nyalakan lagi *apinya.*',
     org: 'HMI Komisariat Kehutanan UNTAD',
     k1_nama: '', k1_jab: '', k1_wa: '', k2_nama: '', k2_jab: '', k2_wa: '', k3_nama: '', k3_jab: '', k3_wa: '',
-    don_bank: '', don_no: '', don_an: ''
+    don_bank: '', don_no: '', don_an: '',
+    wa_tpl: "Assalamu'alaikum Warahmatullahi Wabarakatuh\n\nKepada Yth.\n*{nama}*\ndi Tempat\n\nTanpa mengurangi rasa hormat, kami Keluarga Besar {org} mengundang Saudara/i untuk hadir dan memeriahkan *Milad ke-XVI {org} · Cabang Palu*.\n\n🗓️ Seremoni: {tanggal}{jam}\n📍 Tempat: {tempat}\n\nUndangan digital dan info lengkap dapat dibuka melalui tautan berikut:\n{link}\n\nMerupakan suatu kehormatan bagi kami apabila Saudara/i berkenan hadir. Atas perhatiannya, kami ucapkan terima kasih.\n\n{kontak}*Yakin Usaha Sampai!*\nWassalamu'alaikum Warahmatullahi Wabarakatuh\n\nHormat kami,\nPanitia Milad ke-XVI"
   };
   let cfg = { ...DEF };
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -639,23 +642,17 @@ dl{margin:0;width:100%}
   });
   $('replay').addEventListener('click', () => { sfx.tick(); go(0); });
 
-  function shareMsg(link) {
-    const w = cfg.jam ? cfg.jam.replace(':', '.') + ' WITA' : '', t = (cfg.tempat || '').trim(), th = (cfg.tema || '').trim();
-    const lines = ['Assalamualaikum kawan-kawan 🌿', '', 'Menyambut Milad ke-XVI ' + (cfg.org || DEF.org) + ' · Cabang Palu.', 'Seremoni: ' + tglText() + (w ? ', pukul ' + w : '') + '.'];
-    if (t) lines.push('Tempat: ' + t + '.');
-    if (th) lines.push('Tema: "' + th + '".');
-    const miss = [!w && 'waktu', !t && 'tempat', !th && 'tema'].filter(Boolean);
-    if (miss.length) lines.push(miss.join(', ').replace(/, ([^,]*)$/, ' dan $1').replace(/^./, c => c.toUpperCase()) + ' segera diumumkan. Stay tuned 🫵');
-    const k1 = (cfg.k1_nama || '').trim() && (cfg.k1_wa || '').trim() ? cfg.k1_nama.trim() + ' (' + cfg.k1_wa.trim() + ')' : '';
-    if (k1) lines.push('Info & donasi: ' + k1 + '.');
-    lines.push('', link, '', 'Yakin Usaha Sampai!');
-    return lines.join('\n');
+  function shareMsg(link, nama) {
+    const jam = cfg.jam ? ', pukul ' + cfg.jam.replace(':', '.') + ' WITA' : '';
+    const k1 = (cfg.k1_nama || '').trim() && (cfg.k1_wa || '').trim() ? 'Narahubung: ' + cfg.k1_nama.trim() + ' (' + cfg.k1_wa.trim() + ')\n\n' : '';
+    const map = { nama: nama || cfg.tamu || DEF.tamu, org: cfg.org || DEF.org, tanggal: tglText(), jam, tempat: (cfg.tempat || '').trim() || 'Segera diumumkan', tema: (cfg.tema || '').trim() || 'Segera diumumkan', link, kontak: k1 };
+    return String(cfg.wa_tpl || DEF.wa_tpl).replace(/\{(nama|org|tanggal|jam|tempat|tema|link|kontak)\}/g, (_, k) => map[k]);
   }
 
   /* ---------- load content: data.json < link < draft (edit mode) ---------- */
   const editMode = /(^|[?&])edit\b/.test(location.search) || location.hash === '#edit';
   const inClaude = !/^https?:$/.test(location.protocol) || /claude|anthropic/i.test(location.hostname) || window.top !== window;
-  const fields = ['tamu', 'tanggal', 'jam', 'tempat', 'tema', 'm1_judul', 'm1_ket', 'm1_buka', 'm2_judul', 'm2_ket', 'm2_buka', 'lead16', 'quote', 'mani', 'org', 'k1_nama', 'k1_jab', 'k1_wa', 'k2_nama', 'k2_jab', 'k2_wa', 'k3_nama', 'k3_jab', 'k3_wa', 'don_bank', 'don_no', 'don_an'];
+  const fields = ['tamu', 'tanggal', 'jam', 'tempat', 'tema', 'm1_judul', 'm1_ket', 'm1_buka', 'm2_judul', 'm2_ket', 'm2_buka', 'lead16', 'quote', 'mani', 'org', 'k1_nama', 'k1_jab', 'k1_wa', 'k2_nama', 'k2_jab', 'k2_wa', 'k3_nama', 'k3_jab', 'k3_wa', 'don_bank', 'don_no', 'don_an', 'wa_tpl'];
   const fill = () => fields.forEach(k => { const el = $('f_' + k); if (el.type === 'checkbox') el.checked = !!cfg[k]; else el.value = cfg[k]; });
   const saveDraft = () => { try { localStorage.setItem('miladxvi-draft', JSON.stringify(diff())); } catch (e) {} };
   (async () => {
@@ -702,14 +699,14 @@ dl{margin:0;width:100%}
       const d = diff(); delete d.tamu;
       const c = $('g_c').checked && Object.keys(d).length ? '&c=' + await enc(d) : '';
       made = names.map(n => ({ n, l: base() + '?to=' + encodeURIComponent(n) + c }));
-      $('g_out').innerHTML = made.map((m, i) => '<div class="lk"><span>' + esc(m.n) + '</span><button class="cp" data-i="' + i + '" aria-label="Salin link ' + esc(m.n) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>').join('');
+      $('g_out').innerHTML = made.map((m, i) => '<div class="lk"><span>' + esc(m.n) + '</span><button class="cp" data-i="' + i + '" aria-label="Salin pesan undangan untuk ' + esc(m.n) + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button><a class="wa" style="width:40px;height:40px" href="https://wa.me/?text=' + encodeURIComponent(shareMsg(m.l, m.n)) + '" target="_blank" rel="noopener" aria-label="Kirim ke WhatsApp untuk ' + esc(m.n) + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></svg></a></div>').join('');
       $('g_all').hidden = made.length < 2;
-      toast(made.length + ' link dibuat');
+      toast(made.length + ' undangan siap dikirim');
     });
     $('g_out').addEventListener('click', async e => {
       const b = e.target.closest('[data-i]'); if (!b) return;
       const m = made[+b.dataset.i];
-      try { await navigator.clipboard.writeText(m.l); toast('Link ' + m.n + ' disalin'); sfx.pop(); } catch (err) { toast('Gagal menyalin'); }
+      try { await navigator.clipboard.writeText(shareMsg(m.l, m.n)); toast('Pesan untuk ' + m.n + ' disalin'); sfx.pop(); } catch (err) { toast('Gagal menyalin'); }
     });
     $('g_all').addEventListener('click', async () => { try { await navigator.clipboard.writeText(made.map(m => m.n + ': ' + m.l).join('\n')); toast('Semua link disalin'); sfx.pop(); } catch (e) { toast('Gagal menyalin'); } });
     $('eReset').addEventListener('click', () => { cfg = { ...DEF }; try { localStorage.removeItem('miladxvi-draft'); } catch (e) {} fill(); apply(); toast('Isi dikembalikan ke awal'); });
